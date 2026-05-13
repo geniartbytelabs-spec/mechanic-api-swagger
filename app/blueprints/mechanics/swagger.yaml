@@ -1,0 +1,660 @@
+swagger: "2.0"
+info:
+  title: "Mechanic Shop API"
+  description: "API for managing customers, mechanics, service tickets, and inventory"
+  version: "1.0.0"
+
+host: "127.0.0.1:5001"
+basePath: "/"
+schemes:
+  - "http"
+
+securityDefinitions:
+  CustomerToken:
+    type: "apiKey"
+    name: "Authorization"
+    in: "header"
+    description: "Enter token as: Bearer <your_token>"
+  MechanicToken:
+    type: "apiKey"
+    name: "Authorization"
+    in: "header"
+    description: "Enter token as: Bearer <your_mechanic_token>"
+
+definitions:
+
+  CustomerInput:
+    type: "object"
+    required:
+      - name
+      - email
+      - phone
+      - password
+    properties:
+      name:
+        type: "string"
+        example: "John Doe"
+      email:
+        type: "string"
+        example: "john@example.com"
+      phone:
+        type: "string"
+        example: "555-1234"
+      password:
+        type: "string"
+        example: "secret123"
+
+  CustomerResponse:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        example: 1
+      name:
+        type: "string"
+        example: "John Doe"
+      email:
+        type: "string"
+        example: "john@example.com"
+      phone:
+        type: "string"
+        example: "555-1234"
+
+  LoginInput:
+    type: "object"
+    required:
+      - email
+      - password
+    properties:
+      email:
+        type: "string"
+        example: "john@example.com"
+      password:
+        type: "string"
+        example: "secret123"
+
+  TokenResponse:
+    type: "object"
+    properties:
+      token:
+        type: "string"
+        example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      message:
+        type: "string"
+        example: "Login successful"
+
+  MechanicInput:
+    type: "object"
+    required:
+      - name
+      - email
+      - phone
+      - salary
+      - password
+    properties:
+      name:
+        type: "string"
+        example: "Jane Smith"
+      email:
+        type: "string"
+        example: "jane@shop.com"
+      phone:
+        type: "string"
+        example: "555-5678"
+      salary:
+        type: "number"
+        example: 55000
+      password:
+        type: "string"
+        example: "mechanic123"
+
+  MechanicResponse:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        example: 1
+      name:
+        type: "string"
+        example: "Jane Smith"
+      email:
+        type: "string"
+        example: "jane@shop.com"
+      phone:
+        type: "string"
+        example: "555-5678"
+      salary:
+        type: "number"
+        example: 55000
+
+  ServiceTicketInput:
+    type: "object"
+    required:
+      - vin
+      - service_date
+      - service_desc
+      - customer_id
+    properties:
+      vin:
+        type: "string"
+        example: "1HGCM82633A123456"
+      service_date:
+        type: "string"
+        example: "2024-11-01"
+      service_desc:
+        type: "string"
+        example: "Oil change and tire rotation"
+      customer_id:
+        type: "integer"
+        example: 1
+
+  ServiceTicketResponse:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        example: 1
+      vin:
+        type: "string"
+        example: "1HGCM82633A123456"
+      service_date:
+        type: "string"
+        example: "2024-11-01"
+      service_desc:
+        type: "string"
+        example: "Oil change and tire rotation"
+      customer_id:
+        type: "integer"
+        example: 1
+
+  EditMechanicsInput:
+    type: "object"
+    properties:
+      add_ids:
+        type: "array"
+        items:
+          type: "integer"
+        example: [1, 2]
+      remove_ids:
+        type: "array"
+        items:
+          type: "integer"
+        example: [3]
+
+  AddPartInput:
+    type: "object"
+    required:
+      - inventory_id
+    properties:
+      inventory_id:
+        type: "integer"
+        example: 1
+
+  InventoryInput:
+    type: "object"
+    required:
+      - name
+      - price
+    properties:
+      name:
+        type: "string"
+        example: "Oil Filter"
+      price:
+        type: "number"
+        example: 12.99
+
+  InventoryResponse:
+    type: "object"
+    properties:
+      id:
+        type: "integer"
+        example: 1
+      name:
+        type: "string"
+        example: "Oil Filter"
+      price:
+        type: "number"
+        example: 12.99
+
+paths:
+
+  # ─────────────────────────────────────────
+  # CUSTOMERS
+  # ─────────────────────────────────────────
+  /customers/:
+    post:
+      tags:
+        - "Customers"
+      summary: "Create a new customer"
+      description: "Registers a new customer in the system."
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/CustomerInput"
+      responses:
+        201:
+          description: "Customer created successfully"
+          schema:
+            $ref: "#/definitions/CustomerResponse"
+        400:
+          description: "Validation error or email already exists"
+
+    get:
+      tags:
+        - "Customers"
+      summary: "Get all customers"
+      description: "Returns a paginated list of all customers."
+      parameters:
+        - in: "query"
+          name: "page"
+          type: "integer"
+          default: 1
+          description: "Page number"
+        - in: "query"
+          name: "per_page"
+          type: "integer"
+          default: 10
+          description: "Number of results per page"
+      responses:
+        200:
+          description: "Paginated list of customers"
+
+  /customers/login:
+    post:
+      tags:
+        - "Customers"
+      summary: "Customer login"
+      description: "Authenticates a customer and returns a JWT token. Rate limited to 10 requests per minute."
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/LoginInput"
+      responses:
+        200:
+          description: "Login successful, returns token"
+          schema:
+            $ref: "#/definitions/TokenResponse"
+        401:
+          description: "Invalid email or password"
+
+  /customers/my-tickets:
+    get:
+      tags:
+        - "Customers"
+      summary: "Get my service tickets"
+      description: "Returns all service tickets belonging to the authenticated customer."
+      security:
+        - CustomerToken: []
+      responses:
+        200:
+          description: "List of service tickets for this customer"
+        401:
+          description: "Token is missing or invalid"
+
+  /customers/{id}:
+    put:
+      tags:
+        - "Customers"
+      summary: "Update a customer"
+      description: "Updates the authenticated customer's own data. Customer can only update their own record."
+      security:
+        - CustomerToken: []
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          required: true
+          description: "Customer ID to update"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/CustomerInput"
+      responses:
+        200:
+          description: "Customer updated successfully"
+          schema:
+            $ref: "#/definitions/CustomerResponse"
+        403:
+          description: "Unauthorized - cannot update another customer's record"
+        404:
+          description: "Customer not found"
+
+    delete:
+      tags:
+        - "Customers"
+      summary: "Delete a customer"
+      description: "Deletes the authenticated customer's own account."
+      security:
+        - CustomerToken: []
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          required: true
+          description: "Customer ID to delete"
+      responses:
+        200:
+          description: "Customer deleted successfully"
+        403:
+          description: "Unauthorized - cannot delete another customer's record"
+        404:
+          description: "Customer not found"
+
+  # ─────────────────────────────────────────
+  # MECHANICS
+  # ─────────────────────────────────────────
+  /mechanics/:
+    post:
+      tags:
+        - "Mechanics"
+      summary: "Create a new mechanic"
+      description: "Adds a new mechanic to the system."
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/MechanicInput"
+      responses:
+        201:
+          description: "Mechanic created successfully"
+          schema:
+            $ref: "#/definitions/MechanicResponse"
+        400:
+          description: "Validation error or email already exists"
+
+    get:
+      tags:
+        - "Mechanics"
+      summary: "Get all mechanics"
+      description: "Returns a list of all mechanics in the system."
+      responses:
+        200:
+          description: "List of mechanics"
+          schema:
+            type: "array"
+            items:
+              $ref: "#/definitions/MechanicResponse"
+
+  /mechanics/login:
+    post:
+      tags:
+        - "Mechanics"
+      summary: "Mechanic login"
+      description: "Authenticates a mechanic and returns a JWT token with mechanic role."
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/LoginInput"
+      responses:
+        200:
+          description: "Login successful, returns mechanic token"
+          schema:
+            $ref: "#/definitions/TokenResponse"
+        401:
+          description: "Invalid email or password"
+
+  /mechanics/most-worked:
+    get:
+      tags:
+        - "Mechanics"
+      summary: "Get mechanics sorted by ticket count"
+      description: "Returns all mechanics ordered by how many service tickets they have worked on, most to least."
+      responses:
+        200:
+          description: "Sorted list of mechanics with ticket counts"
+
+  /mechanics/{id}:
+    put:
+      tags:
+        - "Mechanics"
+      summary: "Update a mechanic"
+      description: "Updates mechanic data by ID. Requires mechanic token."
+      security:
+        - MechanicToken: []
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          required: true
+          description: "Mechanic ID to update"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/MechanicInput"
+      responses:
+        200:
+          description: "Mechanic updated successfully"
+          schema:
+            $ref: "#/definitions/MechanicResponse"
+        404:
+          description: "Mechanic not found"
+
+    delete:
+      tags:
+        - "Mechanics"
+      summary: "Delete a mechanic"
+      description: "Deletes a mechanic by ID. Requires mechanic token."
+      security:
+        - MechanicToken: []
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          required: true
+          description: "Mechanic ID to delete"
+      responses:
+        200:
+          description: "Mechanic deleted successfully"
+        404:
+          description: "Mechanic not found"
+
+  # ─────────────────────────────────────────
+  # SERVICE TICKETS
+  # ─────────────────────────────────────────
+  /service-tickets/:
+    post:
+      tags:
+        - "Service Tickets"
+      summary: "Create a service ticket"
+      description: "Creates a new service ticket linked to a customer."
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/ServiceTicketInput"
+      responses:
+        201:
+          description: "Service ticket created"
+          schema:
+            $ref: "#/definitions/ServiceTicketResponse"
+        400:
+          description: "Validation error"
+
+    get:
+      tags:
+        - "Service Tickets"
+      summary: "Get all service tickets"
+      description: "Returns a list of all service tickets in the system."
+      responses:
+        200:
+          description: "List of service tickets"
+          schema:
+            type: "array"
+            items:
+              $ref: "#/definitions/ServiceTicketResponse"
+
+  /service-tickets/{ticket_id}/assign-mechanic/{mechanic_id}:
+    put:
+      tags:
+        - "Service Tickets"
+      summary: "Assign a mechanic to a ticket"
+      description: "Assigns a single mechanic to an existing service ticket."
+      parameters:
+        - in: "path"
+          name: "ticket_id"
+          type: "integer"
+          required: true
+        - in: "path"
+          name: "mechanic_id"
+          type: "integer"
+          required: true
+      responses:
+        200:
+          description: "Mechanic assigned to ticket"
+        400:
+          description: "Mechanic is already assigned to this ticket"
+        404:
+          description: "Ticket or mechanic not found"
+
+  /service-tickets/{ticket_id}/remove-mechanic/{mechanic_id}:
+    put:
+      tags:
+        - "Service Tickets"
+      summary: "Remove a mechanic from a ticket"
+      description: "Removes a mechanic from an existing service ticket."
+      parameters:
+        - in: "path"
+          name: "ticket_id"
+          type: "integer"
+          required: true
+        - in: "path"
+          name: "mechanic_id"
+          type: "integer"
+          required: true
+      responses:
+        200:
+          description: "Mechanic removed from ticket"
+        400:
+          description: "Mechanic is not assigned to this ticket"
+        404:
+          description: "Ticket or mechanic not found"
+
+  /service-tickets/{ticket_id}/edit:
+    put:
+      tags:
+        - "Service Tickets"
+      summary: "Bulk edit mechanics on a ticket"
+      description: "Add and remove multiple mechanics from a service ticket in one request."
+      parameters:
+        - in: "path"
+          name: "ticket_id"
+          type: "integer"
+          required: true
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/EditMechanicsInput"
+      responses:
+        200:
+          description: "Ticket mechanics updated"
+        404:
+          description: "Ticket not found"
+
+  /service-tickets/{ticket_id}/add-part:
+    post:
+      tags:
+        - "Service Tickets"
+      summary: "Add a part to a ticket"
+      description: "Links an inventory item to a service ticket."
+      parameters:
+        - in: "path"
+          name: "ticket_id"
+          type: "integer"
+          required: true
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/AddPartInput"
+      responses:
+        200:
+          description: "Part added to ticket"
+        404:
+          description: "Ticket or inventory item not found"
+
+  # ─────────────────────────────────────────
+  # INVENTORY
+  # ─────────────────────────────────────────
+  /inventory/:
+    post:
+      tags:
+        - "Inventory"
+      summary: "Add a new inventory part"
+      description: "Creates a new part in the inventory system."
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/InventoryInput"
+      responses:
+        201:
+          description: "Part created successfully"
+          schema:
+            $ref: "#/definitions/InventoryResponse"
+        400:
+          description: "Validation error"
+
+    get:
+      tags:
+        - "Inventory"
+      summary: "Get all inventory parts"
+      description: "Returns a list of all parts in inventory."
+      responses:
+        200:
+          description: "List of inventory parts"
+          schema:
+            type: "array"
+            items:
+              $ref: "#/definitions/InventoryResponse"
+
+  /inventory/{id}:
+    put:
+      tags:
+        - "Inventory"
+      summary: "Update an inventory part"
+      description: "Updates an existing inventory part by ID."
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          required: true
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            $ref: "#/definitions/InventoryInput"
+      responses:
+        200:
+          description: "Part updated successfully"
+          schema:
+            $ref: "#/definitions/InventoryResponse"
+        404:
+          description: "Part not found"
+
+    delete:
+      tags:
+        - "Inventory"
+      summary: "Delete an inventory part"
+      description: "Deletes an inventory part by ID."
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          required: true
+      responses:
+        200:
+          description: "Part deleted successfully"
+        404:
+          description: "Part not found"

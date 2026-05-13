@@ -8,7 +8,9 @@ class MechanicSchema(ma.SQLAlchemyAutoSchema):
         model = Mechanic
         load_instance = True
 
+    # Explicitly mark required fields that SQLAlchemyAutoSchema doesn't catch
     password = fields.String(load_only=True, required=True)
+    salary   = fields.Float(required=True)
 
 
 class MechanicLoginSchema(ma.Schema):
